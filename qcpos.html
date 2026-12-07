@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>QC POS — Quick Camera Point of Sale</title>
+<meta name="theme-color" content="#000000">
+<script src="qc-db.js"></script>
+<style>
+:root{--bg:#f4f4f4;--card:#fff;--ink:#111;--mut:#6b6b6b;--line:#e4e4e4;--ok:#0a7d33;--bad:#c62828;--warn:#9a6700;--acc:#111;--on:#fff;--hi:#e8f5ec}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0b;--card:#151515;--ink:#f2f2f2;--mut:#a0a0a0;--line:#2a2a2a;--ok:#4cc27a;--bad:#ff7a7a;--warn:#e0b04a;--acc:#fff;--on:#000;--hi:#12261a}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+.app{max-width:980px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1;letter-spacing:-.01em}header h1 small{font-weight:500;color:var(--mut);font-size:12px;margin-left:6px}
+.ib{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;min-width:42px;min-height:42px;padding:0 12px;font:inherit;cursor:pointer}
+.screen{display:none;padding:12px;flex:1}.screen.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.stat small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.05em}.stat b{font-size:20px}
+h2{font-size:16px;margin:0 0 8px}p.sm,.sm{font-size:13px;color:var(--mut);margin:4px 0}
+button.b,a.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 14px;border:0;border-radius:11px;background:var(--acc);color:var(--on);font:inherit;font-weight:700;cursor:pointer;min-height:46px;text-decoration:none}
+button.b.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}button.b.sm{min-height:38px;padding:7px 11px;font-size:13px}button.b.bad{background:var(--bad);color:#fff}button.b.ok{background:var(--ok);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;min-height:44px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--card)}
+.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.warn{color:var(--warn);border-color:var(--warn)}.chip.bad{color:var(--bad);border-color:var(--bad)}
+/* scan */
+.cam{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3;max-height:58vh;width:100%}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam .ph{position:absolute;inset:0;display:grid;place-items:center;color:#bbb;text-align:center;padding:20px;font-size:14px}
+.pill{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);color:#fff;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px}
+.pill i{width:9px;height:9px;border-radius:50%;background:#888;display:inline-block}.pill.live i{background:#ff3b30;animation:pl 1.2s infinite}.pill.paused i{background:#ffcc00}
+@keyframes pl{50%{opacity:.25}}
+.cnt{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.65);color:#fff;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700}
+.hint{position:absolute;left:8px;right:8px;bottom:8px;background:rgba(0,0,0,.7);color:#fff;border-radius:10px;padding:7px 10px;font-size:13px;text-align:center;display:none}
+.ctrls{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:10px 0}
+.live{margin:6px 0}.live>div{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.live>div:last-child{border:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.recent{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.recent .chip{white-space:nowrap;cursor:pointer}
+.cartbar{position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 -6px 20px rgba(0,0,0,.12);margin-top:10px}
+.cartbar b{font-size:18px}
+/* lists */
+.item{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.item img,.timg{width:54px;height:54px;object-fit:cover;border-radius:10px;background:var(--line)}
+.qty{display:flex;align-items:center;gap:6px}.qty button{min-width:40px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 13px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;min-height:42px}.tab[aria-selected=true]{background:var(--acc);color:var(--on)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--mut);font-size:11px;text-transform:uppercase}
+.tw{overflow-x:auto}
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}.sheet.on{display:flex}
+.sheet .in{background:var(--card);width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:16px;max-height:88vh;overflow:auto;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.cand{display:grid;grid-template-columns:54px 1fr auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:12px;margin:6px 0;cursor:pointer;background:var(--bg);width:100%;text-align:left;color:var(--ink);font:inherit}
+.cand:hover,.cand:focus-visible{border-color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;font-weight:600;z-index:60;max-width:92vw;display:none}
+.toast.on{display:block}
+.msg{font-weight:600;margin:8px 0}.msg.err{color:var(--bad)}.msg.ok{color:var(--ok)}
+[hidden]{display:none!important}
+@media print{header,.tabs,.cartbar,button,.ib{display:none!important}.card{border:0}}
+@media (min-width:820px){.scanwrap{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="ib" id="hb" aria-label="Back">←</button>
+    <h1>QC POS <small>Quick Camera Point of Sale</small></h1>
+    <button class="ib" id="hc" aria-label="Cart">🛒 <b id="hcn">0</b></button>
+  </header>
+
+  <!-- 1. DASHBOARD -->
+  <section class="screen on" id="s-dash" aria-label="QC POS dashboard">
+    <div class="card" id="d-off" hidden><h2>QC POS is switched off</h2><p class="sm">The owner can switch it on in Settings.</p></div>
+    <div class="card"><h2>Scan a customer's items with the phone camera</h2>
+      <p class="sm">Point the camera at products. They are recognised from your own product photos and added to the cart — no barcode scanning, no searching for each item.</p>
+      <div class="row"><button class="b grow" id="d-start">📷 Start scanning</button><button class="b alt" id="d-resume" hidden>Resume held sale</button></div>
+      <div class="msg err" id="d-warn" hidden></div></div>
+    <div class="grid" id="d-stats"></div>
+    <div class="card" style="margin-top:12px"><h2>Recognition readiness</h2><p class="sm" id="d-ready">Loading products…</p><div class="row"><button class="b alt sm" id="d-admin">Product images & indexing</button><button class="b alt sm" id="d-hist">History & reports</button><button class="b alt sm" id="d-set">Settings</button></div></div>
+    <div class="card"><h2>Recent QC POS sales</h2><div id="d-recent" class="sm">Nothing yet.</div></div>
+  </section>
+
+  <!-- 2. CAMERA -->
+  <section class="screen" id="s-scan" aria-label="Camera scanning">
+   <div class="scanwrap">
+    <div>
+      <div class="cam" id="cam"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas>
+        <div class="ph" id="cam-ph">Camera is off. Tap “Start scanning”.</div>
+        <div class="pill" id="pill"><i></i><span id="pill-t">Camera off</span></div><div class="cnt" id="cnt" hidden>0 in view</div><div class="hint" id="hint"></div></div>
+      <div class="card" id="sp" hidden role="alertdialog" aria-label="Confirm product" style="margin-top:10px;border-width:2px"><div id="sp-in"></div></div>
+      <div class="ctrls">
+        <button class="b" id="c-start">▶ Start scanning</button><button class="b alt" id="c-pause" hidden>⏸ Pause</button><button class="b" id="c-resume" hidden>▶ Resume</button><button class="b bad" id="c-stop" hidden>■ Stop</button>
+        <button class="b alt" id="c-switch" title="Switch camera">🔄 Camera</button><button class="b alt" id="c-torch" title="Flashlight">🔦 Light</button>
+        <button class="b alt" id="c-search">🔎 Search</button><button class="b alt" id="c-bar" hidden>▮▯ Barcode</button>
+      </div>
+      <div class="sm" id="c-status">Ready.</div>
+    </div>
+    <div>
+      <div class="card"><h2>Seen right now</h2><div class="live" id="live"><div class="sm">Nothing in view.</div></div></div>
+      <div class="card"><h2>Recently added</h2><div class="recent" id="recent"><span class="sm">Nothing yet.</span></div><div class="row"><button class="b alt sm" id="c-undo">↶ Undo last</button></div></div>
+    </div>
+   </div>
+   <div class="cartbar"><div class="grow"><div class="sm" id="cb-n">0 items</div><b id="cb-t">₦0</b></div><button class="b" id="cb-view">View cart</button></div>
+  </section>
+
+  <!-- 3. CART -->
+  <section class="screen" id="s-cart" aria-label="Shopping cart">
+    <div class="card"><h2>Cart <span class="chip" id="cart-n">0</span></h2><div id="cart-list"><div class="sm">The cart is empty. Scan or search for items.</div></div>
+      <div class="row" style="margin-top:8px"><button class="b alt sm" id="k-scan">📷 Back to scanning</button><button class="b alt sm" id="k-search">🔎 Add manually</button><button class="b alt sm" id="k-undo">↶ Undo last</button><button class="b alt sm" id="k-hold">⏸ Pause sale</button><button class="b alt sm" id="k-clear">🗑 Clear</button></div></div>
+    <div class="card"><div class="row"><span class="grow">Subtotal</span><b id="k-sub">₦0</b></div><p class="sm">Discounts (with the permissions you already have) and any tax/receipt settings are applied by your existing POS checkout, so totals always match your normal POS.</p>
+      <button class="b ok" id="k-pay" style="width:100%;margin-top:6px">Checkout →</button></div>
+  </section>
+
+  <!-- 5. CHECKOUT -->
+  <section class="screen" id="s-checkout" aria-label="Checkout">
+    <div class="card"><h2>Ready to pay</h2><p class="sm">QC POS hands this cart to your existing POS checkout: the same payment methods (cash, transfer, card, split, local providers), stock deduction, sales record, financial entries and receipt. Nothing is duplicated.</p>
+      <div id="co-list"></div><div class="row"><span class="grow">Subtotal</span><b id="co-sub">₦0</b></div><div class="msg err" id="co-err" hidden></div>
+      <div class="row" style="margin-top:10px"><button class="b alt" id="co-back">← Cart</button><button class="b ok grow" id="co-go">Open payment (POS checkout)</button></div></div>
+  </section>
+
+  <!-- 8. SETTINGS -->
+  <section class="screen" id="s-settings" aria-label="Recognition settings">
+    <div class="card"><h2>Recognition settings</h2>
+      <label><input type="checkbox" id="st-en" style="width:auto;min-height:0"> QC POS enabled</label>
+      <label><input type="checkbox" id="st-auto" style="width:auto;min-height:0"> Add strongly-matched items automatically (otherwise every match asks first)</label>
+      <div class="grid"><div><label for="st-high">Auto-add similarity ≥</label><input id="st-high" type="number" step="0.01" min="0.3" max="0.99"></div><div><label for="st-margin">Lead over runner-up ≥</label><input id="st-margin" type="number" step="0.01" min="0" max="0.5"></div><div><label for="st-vmargin">Lead over a variant ≥</label><input id="st-vmargin" type="number" step="0.01" min="0" max="0.6"></div><div><label for="st-low">Show as “possible” ≥</label><input id="st-low" type="number" step="0.01" min="0.1" max="0.9"></div></div>
+      <p class="sm">Similarity is how alike the object looks to your product photos (0–1). It is <b>not</b> an accuracy percentage. Higher thresholds = fewer wrong auto-adds but more questions.</p>
+      <div class="grid"><div><label for="st-fps">Scans per second</label><select id="st-fps"><option>3</option><option>5</option><option>8</option><option>10</option></select></div><div><label for="st-face">Preferred camera</label><select id="st-face"><option value="environment">Back camera</option><option value="user">Front camera</option></select></div><div><label for="st-frames">Frames to confirm an item</label><select id="st-frames"><option>2</option><option>3</option><option>4</option><option>6</option></select></div><div><label for="st-reid">Remember a counted item for (seconds)</label><select id="st-reid"><option>3</option><option>6</option><option>10</option><option>20</option></select></div></div>
+      <label><input type="checkbox" id="st-sim" style="width:auto;min-height:0"> Show similarity numbers on screen</label>
+      <div class="row" style="margin-top:12px"><button class="b" id="st-save">Save</button><button class="b alt" id="st-cal">Calibrate from my product photos</button><button class="b alt" id="st-def">Reset to safe defaults</button></div>
+      <div class="msg" id="st-msg"></div><p class="sm" id="st-cal-info"></p></div>
+  </section>
+
+  <!-- 7/9. ADMIN + HISTORY -->
+  <section class="screen" id="s-admin" aria-label="QC POS administration">
+    <div class="tabs" role="tablist"><button class="tab" role="tab" data-t="prod" aria-selected="true">Products & images</button><button class="tab" role="tab" data-t="rep" aria-selected="false">Performance</button><button class="tab" role="tab" data-t="fb" aria-selected="false">Corrections</button><button class="tab" role="tab" data-t="ses" aria-selected="false">Recognition history</button><button class="tab" role="tab" data-t="sales" aria-selected="false">Sales & receipts</button></div>
+    <div id="a-prod"></div><div id="a-rep" hidden></div><div id="a-fb" hidden></div><div id="a-ses" hidden></div><div id="a-sales" hidden></div>
+  </section>
+</div>
+
+<!-- sheets -->
+<div class="sheet" id="m-prompt" role="dialog" aria-modal="true" aria-label="Confirm product"><div class="in" id="m-prompt-in"></div></div>
+<div class="sheet" id="m-search" role="dialog" aria-modal="true" aria-label="Search products"><div class="in"><h2>Find a product</h2><input id="q-in" placeholder="Name, SKU or barcode" autocomplete="off"><div id="q-res"></div><button class="b alt" id="q-close" style="width:100%;margin-top:8px">Close</button></div></div>
+<div class="sheet" id="m-perm" role="dialog" aria-modal="true" aria-label="Camera permission"><div class="in"><h2>Camera access needed</h2><div id="perm-body"></div><button class="b" id="perm-close" style="width:100%;margin-top:10px">OK</button></div></div>
+<div class="sheet" id="m-held" role="dialog" aria-modal="true" aria-label="Held sales"><div class="in"><h2>Paused sales</h2><div id="held-list"></div><button class="b alt" id="held-close" style="width:100%;margin-top:8px">Close</button></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="assets/qcpos-vision.js"></script>
+<script src="assets/qcpos-app.js"></script>
+</body>
+</html>
